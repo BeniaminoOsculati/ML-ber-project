@@ -1,0 +1,412 @@
+% =====================================================================
+%  CT5228 Principles of Machine Learning -- Assignment 3
+%  Irish Building Energy Rating: exploration, classification, clustering
+%  Author: Beniamino Osculati (26104723)
+%  Compile with: pdflatex report.tex  (twice, for references)
+%  Figures are produced by ber_analysis.py into figures/
+% =====================================================================
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx} % Times font (standard for academic papers)
+\usepackage{courier} % Courier for code names
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{float}    % [H] keeps a float exactly where it is written
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\graphicspath{{figures/}{../figures/}} % works from the repo (report/) and the flat submission
+
+% Compact layout so the report fits in 6 A4 pages (last page for references)
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em} % avoid lines overflowing the margin
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+
+% ---------------------------------------------------------------------
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries Predicting and Grouping Irish Building Energy Ratings: Gradient-Boosting Classification vs.\ K-Means and Ward Clustering}\\[6pt]
+  \begin{tabular}{l@{\quad}l}
+    \textbf{Name:} Beniamino Osculati & \textbf{Student ID:} 26104723\\
+    \textbf{Assignment:} CT5228 Principles of Machine Learning - Assignment 3 & \textbf{Date:} \today
+  \end{tabular}
+\end{center}
+\vspace{-4pt}
+
+% =====================================================================
+\section{Data Exploration}
+% =====================================================================
+\subsection{Dataset and problem}
+The data are Irish Building Energy Rating (BER) certificates published by SEAI~\cite{seai}: \textbf{4,500 training} and
+\textbf{501 test} homes with \textbf{70 features} (53 numeric, 17 categorical) describing location, dwelling type, year of
+construction, envelope areas and U-values, heating and hot-water systems, ventilation and fuel. The target
+\texttt{EnergyRating} has \textbf{15 ordered classes}, from A1 (best) to G (worst). Each band is an interval of one
+continuous quantity, the home's primary energy use in kWh/m$^2$/yr (A1 $\le$ 25, A2 $\le$ 50, \dots, F $\le$ 450,
+G $>$ 450)~\cite{seai}. Predicting the band is \textbf{supervised multi-class (ordinal) classification}; grouping the
+homes without the label is \textbf{unsupervised clustering}.
+
+\subsection{Class distribution and missing values}
+\begin{itemize}
+  \item \textbf{Classes are close to balanced} (Fig.~\ref{fig:eda}a): 247 (A1) to 341 (C1) homes per class, a max/min ratio
+        of 1.38, with a similar profile in the test set. The real Irish stock is far less balanced, so the data were sampled
+        per class. Accuracy is therefore a meaningful headline metric and no resampling is needed.
+  \item \textbf{Missing values come in blocks} of columns that are empty together (Fig.~\ref{fig:eda}d): 10 hot-water-storage
+        fields in 1,766 rows (39\%, most likely certificates from an older software version), 10 heating-fuel fields in 156
+        rows, one fire count in 61 rows and 9 ventilation fields in 5 rows. 42\% of rows have a gap, so dropping rows is not
+        an option.
+  \item \textbf{Values that need care:} 5 exact duplicates and 1 home present in both train and test; 83 homes with
+        \texttt{GlazingPercent} $>$ 100\% (entry errors); 37 negative \texttt{CO2Rating} values (renewables offsetting
+        emissions); and 382 heating efficiencies above 100\%, which are not errors but identify \textbf{heat pumps}.
+\end{itemize}
+
+\subsection{Key characteristics}
+\begin{table}[!htbp]
+\centering\small
+\caption{Median of key features by BER group (training set). Every feature moves monotonically with the rating.}
+\label{tab:eda}
+\begin{tabular}{lccccc}
+\toprule
+BER group & A (A1--A3) & B (B1--B3) & C (C1--C3) & D (D1--D2) & E--G \\
+\midrule
+Year of construction & 2019 & 2005 & 2000 & 1985 & 1962 \\
+Floor area (m$^2$) & 112.5 & 114.2 & 104.6 & 93.0 & 86.6 \\
+Wall U-value (W/m$^2$K) & 0.19 & 0.30 & 0.37 & 0.55 & 1.53 \\
+Window U-value (W/m$^2$K) & 1.30 & 2.20 & 2.70 & 2.80 & 3.02 \\
+Main heating efficiency (\%) & 94.3 & 90.6 & 85.5 & 83.6 & 78.2 \\
+CO$_2$ rating (kg/m$^2$/yr) & 7.8 & 24.2 & 40.6 & 59.6 & 92.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{exploration.pdf}
+  \vspace{-14pt}
+  \caption{(a) Class distribution, train vs.\ test; (b) \texttt{CO2Rating} and (c) year of construction by BER band;
+  (d) the four blocks of missing values (number of columns in brackets).}
+  \label{fig:eda}
+\end{figure}
+
+Better-rated homes are \textbf{newer}, have \textbf{lower U-values} (better insulation) and \textbf{more efficient heating}
+(Table~\ref{tab:eda}, Fig.~\ref{fig:eda}). The strongest single predictor is \texttt{CO2Rating} (Spearman $\rho$ = 0.98 with
+the band index), followed by year ($-0.78$) and the wall and window U-values (0.77, 0.74). \texttt{CO2Rating} is an
+\emph{output} of the same SEAI calculation that produces the BER, so it is almost a second version of the label; it differs
+only because CO$_2$ per kWh depends on the fuel (oil emits more than gas), which creates the overlap between adjacent bands
+in Fig.~\ref{fig:eda}b. We keep it for classification, as a legitimate certificate field, and measure its contribution
+(Section~2.5); we remove it for clustering (Section~3.1).
+
+% =====================================================================
+\section{Classification}
+% =====================================================================
+\subsection{Pre-processing}
+\begin{itemize}
+  \item \textbf{Cleaning:} trailing spaces stripped from text values (e.g.\ \texttt{"Mains Gas~~~"}),
+        \texttt{GlazingPercent} capped at 100\%, exact duplicates removed from the training split only.
+  \item \textbf{Feature engineering:} fabric heat loss $\sum U_i A_i$ over walls, roof, floor, windows and doors, also per
+        m$^2$ of floor area; volume per m$^2$; a heat-pump flag (efficiency $>$ 100\%); and a \texttt{Region} feature merging
+        Dublin postal districts and cities into their county (52 values become 26).
+  \item \textbf{Missing values:} numeric gaps take the training median plus a \emph{missing-indicator} column (the blocks are
+        informative); categorical gaps become their own category \texttt{"Missing"}.
+  \item \textbf{Encoding and scaling:} one-hot encoding (categories seen fewer than 10 times grouped as ``infrequent''),
+        giving about 170 inputs. \textbf{Z-normalisation} is applied for k-NN, Logistic Regression and Naive Bayes, which
+        depend on feature ranges; tree-based models do not need it.
+  \item All steps sit inside scikit-learn \texttt{Pipeline}s~\cite{sklearn}, so they are \textbf{fitted on training folds
+        only} and cannot leak information from validation or test data.
+\end{itemize}
+
+\subsection{Train / validation / test protocol}
+BER\_Train is split once into \textbf{training (80\%, 3,599 homes)} and \textbf{validation (20\%, 900 homes)}, stratified
+by class. Hyper-parameters are tuned by \textbf{5-fold stratified cross-validation (CV)} on the training part. \emph{How CV works:}
+the training part is cut into 5 folds with the same class proportions; each candidate configuration is trained 5 times, each
+time on 4 folds, and scored on the remaining fold; the 5 scores are averaged. Every home is used once for scoring and 4 times
+for training, which gives a more reliable estimate than a single split, and the standard deviation shows how stable it is.
+The CV score is \emph{accuracy}, the brief's headline metric, which is appropriate because the classes are balanced. The
+configuration with the best mean CV accuracy is refitted on the whole training part and compared with the other models on
+the \textbf{validation set}, which selects the final model. That model is refitted on
+training + validation (4,499 homes) and evaluated on \textbf{BER\_Test exactly once}.
+
+\subsection{Models and motivation}
+Seven algorithms from the module and the brief were compared, from simple to flexible (Table~\ref{tab:models}):
+\begin{itemize}
+  \item \textbf{Decision Tree} (CART, Gini impurity): an interpretable baseline. \texttt{max\_depth} and
+        \texttt{min\_samples\_leaf} are \emph{pre-pruning} limits that stop the tree from memorising the training data.
+  \item \textbf{Gaussian Naive Bayes}: a fast probabilistic baseline assuming features independent given the class;
+        \texttt{var\_smoothing} adds a small variance to every feature for numerical stability.
+  \item \textbf{k-NN}: instance-based learning on Euclidean distance; $k$ is the number of neighbours that vote, and
+        distance weighting gives closer neighbours a larger vote.
+  \item \textbf{Logistic Regression} (multinomial, L2-regularised): a linear model; $C$ is the inverse regularisation
+        strength (small $C$ = simpler model).
+  \item \textbf{Random Forest}~\cite{breiman2001}: 500 trees, each grown on a bootstrap sample and combined by vote, which
+        reduces the instability of a single tree. \texttt{max\_features} is the share of features tried at each split (lower
+        = more diverse trees) and \texttt{min\_samples\_leaf} the minimum leaf size.
+  \item \textbf{Gradient Boosting classifier}~\cite{friedman2001}: trees are added one at a time, each fitted to correct the
+        errors of the ensemble so far; 200 trees with learning rate 0.1 (how much each tree contributes), and
+        \texttt{max\_leaf\_nodes} limits the size of each tree.
+  \item \textbf{Gradient Boosting regression + thresholds (our proposal).} A classifier treats every wrong band as equally
+        wrong, but the bands are intervals of one energy value. So we (i) map each band to its mid-point energy, (ii) train
+        a gradient-boosting \emph{regressor} (1,500 trees, learning rate 0.03; tuned: tree size \texttt{max\_leaf\_nodes} and
+        \texttt{min\_samples\_leaf}) on log(energy), and (iii) convert the
+        prediction back to a band with the \emph{official SEAI limits}, so no thresholds need to be learned. The grid also
+        decided whether to add \texttt{EstPrimaryEnergy} = \texttt{CO2Rating} / (typical CO$_2$ per kWh of the home's
+        heating fuel), with the per-fuel ratio learned on training folds only.
+\end{itemize}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Model selection. CV = 5-fold accuracy on the training part (mean $\pm$ std); the other columns are on the
+validation set. Selected parameter values and best scores in bold; EstPE = \texttt{EstPrimaryEnergy} feature used.}
+\label{tab:models}
+\setlength{\tabcolsep}{3pt}\footnotesize
+\begin{tabular}{llccccc}
+\toprule
+Model & Tuned parameters & CV accuracy & Accuracy & Macro-F1 & Within-1 & Avg.\ cost \\
+\midrule
+Decision Tree & depth $\{6, \mathbf{8}, 12, \infty\}$, min\_leaf $\{\mathbf{1}, 5\}$ & 0.754 $\pm$ 0.019 & 0.754 & 0.756 & 0.967 & 0.30 \\
+Gaussian Naive Bayes & var\_smoothing $\{10^{-9}, \mathbf{10^{-3}}\}$ & 0.297 $\pm$ 0.011 & 0.313 & 0.293 & 0.672 & 1.26 \\
+k-NN & $k \in \{5, \mathbf{15}, 30\}$, distance-weighted & 0.387 $\pm$ 0.009 & 0.367 & 0.369 & 0.738 & 1.07 \\
+Logistic Regression & $C \in \{0.3, 3, \mathbf{30}\}$ & 0.590 $\pm$ 0.011 & 0.604 & 0.604 & 0.958 & 0.44 \\
+Random Forest & max\_feat.\ $\{\sqrt{p}, \mathbf{0.3}\}$, min\_leaf $\{1, \mathbf{2}\}$ & 0.764 $\pm$ 0.015 & 0.769 & 0.769 & 0.979 & 0.26 \\
+Gradient Boosting classifier & max\_leaf\_nodes $\{\mathbf{15}, 31\}$ & 0.765 $\pm$ 0.012 & 0.769 & 0.770 & 0.980 & 0.26 \\
+\textbf{GB regression + thresholds} & leaves $\{15, \mathbf{31}\}$, min\_leaf $\{\mathbf{10}, 20\}$, EstPE $\{$no, \textbf{yes}$\}$ & \textbf{0.835 $\pm$ 0.009} & \textbf{0.822} & \textbf{0.822} & \textbf{0.988} & \textbf{0.20} \\
+\midrule
+\multicolumn{3}{l}{\emph{Ablation:} GB regression without \texttt{EstPrimaryEnergy}} & 0.823 & 0.823 & 0.990 & 0.19 \\
+\multicolumn{3}{l}{\emph{Ablation:} GB regression without \texttt{CO2Rating}} & 0.593 & 0.593 & 0.936 & 0.48 \\
+\multicolumn{3}{l}{\emph{Ablation:} GB regression without \texttt{CO2Rating} and \texttt{MPCDERValue}} & 0.536 & 0.533 & 0.919 & 0.56 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation metrics}
+\begin{itemize}
+  \item \textbf{Accuracy}, the share of homes given exactly the right band: the headline metric of the brief, meaningful
+        because the classes are balanced.
+  \item \textbf{Macro-F1}: for each band, \emph{precision} is the share of homes predicted in that band that truly belong to
+        it, \emph{recall} the share of the band's homes that are found, and F1 their harmonic mean. Macro-F1 averages F1 over
+        the 15 bands with equal weight, so a neglected band lowers it even if accuracy stays high. The \textbf{confusion
+        matrix} shows which bands are confused with which.
+  \item \textbf{Ordinal metrics.} Predicting D2 for a D1 home is almost right; predicting A1 is badly wrong. Following the
+        cost-matrix idea of the lectures~\cite{slides}, the \textbf{average cost} counts the number of bands between true and
+        predicted band, and \textbf{within-one accuracy} is the share of predictions at most one band away.
+\end{itemize}
+
+\subsection{Results}
+\textbf{Model selection.} CV and validation scores agree closely (Table~\ref{tab:models}), so the comparison is reliable.
+\emph{Naive Bayes} does worst because U-values, year, efficiency and CO$_2$ are strongly correlated, breaking its independence
+assumption. \emph{k-NN} suffers from the curse of dimensionality among about 170 mostly irrelevant inputs. \emph{Logistic
+Regression} cannot model the interaction between \texttt{CO2Rating} and fuel with linear boundaries. The tree-based models
+capture it and reach 75--77\%. Treating the task as \textbf{regression with thresholds adds 5--7 points} (validation / CV)
+and lowers the average cost from 0.26 to 0.20 bands. \texttt{EstPrimaryEnergy} makes no measurable difference on validation
+(82.2\% vs.\ 82.3\%): the boosted trees learn the fuel interaction by themselves. Extra experiments (wider tuning, learned
+thresholds, fuel-pair CO$_2$ ratios) changed CV accuracy by less than its $\pm$1-point noise and were not adopted.
+
+\textbf{Final test result (evaluated once).} The selected model obtains \textbf{accuracy 82.0\%} (411/501; 95\% bootstrap
+interval 78.4--85.2\%), \textbf{macro-F1 0.826} and an \textbf{average cost of 0.18 bands}; \textbf{99.8\% of test homes are
+within one band} (500 of 501). This matches CV (83.5\%) and validation (82.2\%), so there is no sign of overfitting. Almost
+all errors lie next to the diagonal (Fig.~\ref{fig:cls}a). The extreme bands are easiest (F1: G 0.93, A3 0.92) and the narrow
+middle bands hardest (B3 0.70, B2 0.71).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{classification.pdf}
+  \vspace{-14pt}
+  \caption{(a) Final model on the test set: confusion matrix. (b) Permutation importance: points of validation accuracy lost
+  when one column is randomly shuffled.}
+  \label{fig:cls}
+\end{figure}
+
+\textbf{What drives the predictions.} Shuffling \texttt{CO2Rating} costs 75 points of accuracy and shuffling the heating fuel
+31 (Fig.~\ref{fig:cls}b): the model converts emissions into energy using the fuel. Without \texttt{CO2Rating}, accuracy drops
+to 59\% (54\% without \texttt{MPCDERValue} too), yet 92--94\% of predictions stay within one band: the building fabric and
+heating system alone place a home roughly but not exactly.
+
+\textbf{Possible improvements.}
+\begin{itemize}
+  \item \emph{Better energy reconstruction:} the CO$_2$ emitted per kWh of grid electricity changed over the years, so the
+        CO$_2$-to-energy link is noisiest for electrically heated homes; the certificate date and the supplementary and
+        water-heating fuels, modelled separately, would sharpen it.
+  \item \emph{Combining models:} averaging the regressor with the classifier's probabilities (an ensemble) can correct
+        errors that only one of them makes, especially between adjacent middle bands.
+  \item \emph{Feature selection:} most of the 70 columns carry almost no signal (Fig.~\ref{fig:cls}b); removing them would
+        mainly help k-NN and Naive Bayes and give a simpler, faster model.
+  \item \emph{More data:} each band has only about 300 examples, while SEAI publishes over a million certificates.
+\end{itemize}
+
+% =====================================================================
+\section{Clustering}
+% =====================================================================
+\subsection{Data preparation}
+\texttt{EnergyRating} is removed, and so are \texttt{CO2Rating} and \texttt{MPCDERValue} (the maximum permitted CO$_2$
+emission rate): both come from the same calculation as the BER and act as labels, so the clusters would simply reproduce it.
+We cluster on \textbf{11 physical descriptors} that a surveyor could measure: year of construction; wall, roof, floor, window
+and door U-values; fabric heat loss per m$^2$; space- and water-heating efficiency; glazing ratio; and log floor area.
+Categorical columns (fuel, dwelling type, county) are left out, because one-hot 0/1 columns distort Euclidean distances; fuel
+is used afterwards to \emph{describe} the clusters. Skewed variables are log-transformed, efficiencies capped at 400\%, gaps
+filled with the median, and all features \textbf{standardised}, because both algorithms use Euclidean distance.
+
+\subsection{Algorithms and choice of $k$}
+\textbf{K-Means}~\cite{macqueen1967} (20 restarts, lowest SSE kept) alternates assigning each home to its nearest centroid and
+moving each centroid to the mean of its homes, minimising the within-cluster sum of squares (SSE, or \emph{inertia}). It
+scales to millions of homes and assigns new ones with \texttt{predict()}. \textbf{Agglomerative clustering with Ward
+linkage}~\cite{ward1963} repeatedly merges the two clusters whose union increases the within-cluster variance least; it is
+deterministic, so it is a good independent check of K-Means. \textbf{DBSCAN was tested and rejected}: the homes form one dense
+continuum, and with minPts = 22 and $\varepsilon$ at the 80th/90th/95th percentile of the 22-NN distance, one cluster held
+82\%, 95\% and 98\% of the homes.
+
+Both algorithms were run for $k$ = 2--10 (Fig.~\ref{fig:clu}a). The inertia curve bends at $k$ = 3--4, and the
+\textbf{silhouette}~\cite{rousseeuw1987} (own-cluster vs.\ nearest-cluster distance, $-1$ to 1) \textbf{peaks at $k$ = 3} for
+both K-Means (0.318, vs.\ 0.286 for $k$ = 2 and 0.287 for $k$ = 4) and Ward (0.285). In the Ward dendrogram
+(Fig.~\ref{fig:clu}b) the last merges occur at distances 159, 114 and 97, well above the next ones (66, 62). We therefore
+use \textbf{$k$ = 3} for both algorithms.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{clustering.pdf}
+  \vspace{-6pt}
+  \caption{(a) Choosing $k$: K-Means inertia and silhouette of both algorithms ($k$ = 3 in red); (b) Ward dendrogram (last 12
+  merges), dots coloured by Ward cluster, cut at $k$ = 3 (red). (c--e) Training homes on the first two principal components
+  (PCA), coloured by K-Means cluster, Ward cluster and true BER band.}
+  \label{fig:clu}
+\end{figure}
+
+\subsection{Evaluation (internal and external)}
+\begin{table}[!htbp]
+\centering\small
+\caption{Internal (silhouette, SSE, Dunn) and external (ARI vs.\ the BER labels) evaluation, $k$ = 3.}
+\label{tab:clu}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{4}{c}{Training set (4,500)} & \multicolumn{2}{c}{Test set (501, optional sub-task)} \\
+\cmidrule(r){2-5}\cmidrule(l){6-7}
+Algorithm & Silhouette $\uparrow$ & SSE $\downarrow$ & Dunn $\uparrow$ & ARI (15 bands / 3 groups) & Silhouette & ARI (15 / 3) \\
+\midrule
+K-Means & \textbf{0.318} & \textbf{28,205} & 0.038 & \textbf{0.075 / 0.287} & \textbf{0.329} & 0.065 / 0.260 \\
+Agglomerative (Ward) & 0.285 & 30,380 & \textbf{0.058} & 0.057 / 0.217 & 0.320 & \textbf{0.068 / 0.275} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Internal.} K-Means has the better silhouette and SSE, as expected since it minimises SSE directly. Ward has the higher
+\emph{Dunn index} (smallest between-cluster distance / largest cluster diameter~\cite{slides}), but both values are tiny: in a
+continuum, homes of neighbouring clusters are always close. The two partitions largely agree (ARI = 0.75).
+\textbf{External.} The \emph{adjusted Rand index} (ARI)~\cite{hubert1985} measures pairwise agreement with the true labels,
+corrected for chance (0 = random, 1 = identical). Against the 15 bands it is low (0.075), which is inevitable for 3 clusters;
+against three efficiency groups (A / B--C / D--G) it rises to 0.29, a clear but partial agreement.
+
+\subsection{Alignment with the BER labels}
+The clusters form three meaningful groups (Table~\ref{tab:prof}, Fig.~\ref{fig:clu}c--e). \textbf{C0} holds new heat-pump
+homes, 83\% A-rated. \textbf{C2} holds pre-1980 homes with uninsulated walls (U = 1.59) and oil or solid-fuel boilers, 76\%
+rated E--G. \textbf{C1} is a large middle group of 1980s--2000s gas-heated homes spanning almost all bands. Along the first
+principal component (42\% of the variance) the BER changes smoothly from A to G (Fig.~\ref{fig:clu}e): the stock is a
+\emph{continuum}, not 15 natural groups, which explains the moderate silhouette.
+\begin{table}[H]
+\centering\small
+\caption{K-Means cluster profiles (training set; medians unless stated).}
+\label{tab:prof}
+\setlength{\tabcolsep}{3pt}\footnotesize
+\begin{tabular}{lccccccccc}
+\toprule
+Cluster & Homes & Year & U-wall & U-window & Heat eff. & Heat pumps & Main fuel & Mode BER & \% A / \% E--G \\
+\midrule
+C0 ``new, heat-pump'' & 450 (10\%) & 2018 & 0.26 & 1.40 & 328\% & 83\% & Electricity & A1 & 83\% / 0\% \\
+C1 ``modern average'' & 2,731 (61\%) & 2003 & 0.33 & 2.30 & 90\% & 0\% & Mains gas & C1 & 15\% / 11\% \\
+C2 ``old, poorly insulated'' & 1,319 (29\%) & 1955 & 1.59 & 3.02 & 79\% & 0\% & Heating oil & G & 0.1\% / 76\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Optional sub-task: test set}
+The fitted scaler and K-Means model were applied unchanged to the 501 test homes (each test home joins the nearest Ward
+centroid, since Ward has no \texttt{predict()}). The results generalise (Table~\ref{tab:clu}, Fig.~\ref{fig:test}): cluster shares
+are similar (8/65/27\% vs.\ 10/61/29\%), and silhouette (0.33) and 3-group ARI (0.26) are close to their training values. The
+cross-tab confirms the pattern: C0 holds only A1--B2 homes (36 of 41 A-rated), C2 only C2--G homes (125 of 135 D2 or worse),
+and C1 spans almost every band.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\linewidth]{clustering_test.pdf}
+  \vspace{-6pt}
+  \caption{Optional sub-task, test set: (a) cross-tab of K-Means cluster vs.\ true BER; (b, c) test homes projected with the
+  training PCA, coloured by cluster and by BER band.}
+  \label{fig:test}
+\end{figure}
+
+\textbf{Possible improvements.} Clustering the large C1 group again (two-level clustering) would split the 1980s--2000s homes
+into finer segments; \emph{k-prototypes} could use the fuel and dwelling type directly instead of leaving them out; and a
+Gaussian mixture would give each home a membership probability, which suits a continuum better than hard clusters.
+
+% =====================================================================
+\section{Comparative Analysis}
+% =====================================================================
+\textbf{How well does each predict EnergyRating?} The classifier gives the exact band for 82\% of test homes and is more than
+one band out for only 1 of 501. Clustering recovers only the coarse structure (ARI 0.07 against 15 bands). On a common scale,
+the three groups A / B--C / D--G on the test set:
+\begin{itemize}
+  \item labelling each cluster with the majority group of its training homes gives \textbf{71\%} accuracy;
+  \item a supervised model on the \emph{same 11 physical features} reaches \textbf{91\%} (46\% exact band);
+  \item the full classifier reaches \textbf{98\%}.
+\end{itemize}
+Most of the gap therefore comes from the missing label, not the features: clustering splits the data along its largest
+variance (age and insulation), not along the 25-kWh steps that define the bands.
+
+\textbf{Do clusters match meaningful BER patterns?} Yes: an interpretable \textbf{old / mid / new} segmentation. The
+heat-pump cluster is 83\% A-rated; the pre-1980, oil-heated, uninsulated cluster is 76\% E--G.
+
+\textbf{Strengths and weaknesses.}
+\begin{itemize}
+  \item \emph{Classification:} accurate, objectively testable, and its errors are small (0.18 bands on average). But it needs
+        labelled certificates from a paid assessor visit, and it relies on \texttt{CO2Rating}, itself an assessment output:
+        without it accuracy falls to 59\%. It is best suited to checking certificates or completing partial assessments.
+  \item \emph{Clustering:} needs no labels, uses only cheap physical characteristics, and its segments are easy to explain.
+        But it has no ground truth to optimise, depends on the choice of features, scaling and $k$, separates the groups only
+        moderately (silhouette about 0.3) and does not produce a rating.
+\end{itemize}
+
+\textbf{Practical insights.} \emph{Energy efficiency:} building age, wall and window insulation and the heating system drive a
+poor BER. The C2 segment (29\% of homes: pre-1980, U-wall about 1.6, oil boilers) is the clearest target for retrofit grants,
+wall insulation and heat-pump upgrades, and heat pumps alone move homes into the A bands (C0). Electric Ireland could use the
+clusters to segment customers and target upgrade offers, and, for homes without a certificate, a physical-features model to
+estimate a likely band (59\% exact, 94\% within one band without \texttt{CO2Rating}). \emph{Computational efficiency:} the full
+pipeline, including tuning, runs in 7--13 minutes on a laptop; the final model trains in 14 seconds and predicts about 6,500
+homes per second. K-Means is linear in the number of homes, while Ward needs $O(n^2)$ memory: fine for 4,500 homes, but
+for the national register of over a million K-Means is the practical choice.
+
+% =====================================================================
+\newpage
+\small
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
+\bibitem{seai} Sustainable Energy Authority of Ireland (SEAI), \emph{Building Energy Rating (BER) -- Dwelling Energy
+  Assessment Procedure (DEAP) Manual} and BER scale, \url{https://www.seai.ie/ber/}, accessed 2026.
+\bibitem{slides} I.~Ullah, \emph{CT5228 Principles of Machine Learning}, lecture slides, Weeks 1--12, University of
+  Galway, 2026.
+\bibitem{breiman2001} L.~Breiman, ``Random forests,'' \emph{Machine Learning}, vol.~45, no.~1, pp.~5--32, 2001.
+\bibitem{friedman2001} J.~H.~Friedman, ``Greedy function approximation: a gradient boosting machine,'' \emph{Annals of
+  Statistics}, vol.~29, no.~5, pp.~1189--1232, 2001.
+\bibitem{macqueen1967} J.~MacQueen, ``Some methods for classification and analysis of multivariate observations,''
+  \emph{Proc. 5th Berkeley Symp. on Mathematical Statistics and Probability}, pp.~281--297, 1967.
+\bibitem{ward1963} J.~H.~Ward, ``Hierarchical grouping to optimize an objective function,'' \emph{J. American Statistical
+  Association}, vol.~58, no.~301, pp.~236--244, 1963.
+\bibitem{rousseeuw1987} P.~J.~Rousseeuw, ``Silhouettes: a graphical aid to the interpretation and validation of cluster
+  analysis,'' \emph{J. Computational and Applied Mathematics}, vol.~20, pp.~53--65, 1987.
+\bibitem{hubert1985} L.~Hubert, P.~Arabie, ``Comparing partitions,'' \emph{Journal of Classification}, vol.~2, no.~1,
+  pp.~193--218, 1985.
+\bibitem{sklearn} F.~Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{Journal of Machine
+  Learning Research}, vol.~12, pp.~2825--2830, 2011.
+\end{thebibliography}
+
+\textbf{Software.} Python 3, pandas, scikit-learn~\cite{sklearn}, matplotlib and seaborn. Code: \texttt{ber\_analysis.py}
+(reproduces every number and figure in this report; random seed 42).
+
+\end{document}

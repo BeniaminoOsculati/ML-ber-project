@@ -1,0 +1,573 @@
+{
+  "exploration": {
+    "n_train": 4500,
+    "n_test": 501,
+    "n_columns": 71,
+    "n_numeric": 53,
+    "n_categorical": 17,
+    "class_counts_train": {
+      "A1": 247,
+      "A2": 260,
+      "A3": 281,
+      "B1": 270,
+      "B2": 337,
+      "B3": 272,
+      "C1": 341,
+      "C2": 298,
+      "C3": 268,
+      "D1": 322,
+      "D2": 307,
+      "E1": 331,
+      "E2": 311,
+      "F": 317,
+      "G": 338
+    },
+    "class_counts_test": {
+      "A1": 21,
+      "A2": 26,
+      "A3": 26,
+      "B1": 35,
+      "B2": 34,
+      "B3": 32,
+      "C1": 35,
+      "C2": 37,
+      "C3": 30,
+      "D1": 33,
+      "D2": 37,
+      "E1": 35,
+      "E2": 47,
+      "F": 41,
+      "G": 32
+    },
+    "imbalance_ratio": 1.3805668016194332,
+    "missing_blocks": {
+      "1766": [
+        "StorageLosses",
+        "ManuLossFactorAvail",
+        "SolarHotWaterHeating",
+        "ElecImmersionInSummer",
+        "CombiBoiler",
+        "KeepHotFacility",
+        "WaterStorageVolume",
+        "DeclaredLossFactor",
+        "TempFactorUnadj",
+        "TempFactorMultiplier"
+      ],
+      "156": [
+        "MainSpaceHeatingFuel",
+        "MainWaterHeatingFuel",
+        "HSEffAdjFactor",
+        "HSSupplHeatFraction",
+        "HSSupplSystemEff",
+        "WHEffAdjFactor",
+        "SupplSHFuel",
+        "SupplWHFuel",
+        "SHRenewableResources",
+        "WHRenewableResources"
+      ],
+      "61": [
+        "NoOfFluelessGasFires"
+      ],
+      "5": [
+        "NoOfChimneys",
+        "NoOfOpenFlues",
+        "NoOfFansAndVents",
+        "FanPowerManuDeclaredValue",
+        "HeatExchangerEff",
+        "PercentageDraughtStripped",
+        "NoOfSidesSheltered",
+        "PermeabilityTest",
+        "PermeabilityTestResult"
+      ]
+    },
+    "rows_with_missing": 1875,
+    "duplicates": 5,
+    "train_test_overlap": 1,
+    "glazing_gt_1": 83,
+    "negative_co2": 37,
+    "heat_pumps": 382,
+    "year_min": 1760,
+    "year_median": 1997.0,
+    "fuel_counts": {
+      "Mains Gas": 1670,
+      "Heating Oil": 1477,
+      "Electricity": 907,
+      "Solid Multi-Fuel": 150,
+      "Bulk LPG (propane or butane)": 59
+    },
+    "dwelling_counts": {
+      "Detached house": 1478,
+      "Semi-detached house": 1128,
+      "Mid-terrace house": 531,
+      "Mid-floor apartment": 375,
+      "End of terrace house": 339
+    },
+    "median_by_group": {
+      "Year_of_Construction": {
+        "A": 2019.0,
+        "B": 2005.0,
+        "C": 2000.0,
+        "D": 1985.0,
+        "E-G": 1962.0
+      },
+      "GroundFloorArea(sq m)": {
+        "A": 112.49,
+        "B": 114.17,
+        "C": 104.63,
+        "D": 93.0,
+        "E-G": 86.64
+      },
+      "UValueWall": {
+        "A": 0.19,
+        "B": 0.3,
+        "C": 0.37,
+        "D": 0.55,
+        "E-G": 1.53
+      },
+      "UValueWindow": {
+        "A": 1.3,
+        "B": 2.2,
+        "C": 2.7,
+        "D": 2.8,
+        "E-G": 3.02
+      },
+      "HSMainSystemEfficiency": {
+        "A": 94.25,
+        "B": 90.6,
+        "C": 85.5,
+        "D": 83.6,
+        "E-G": 78.2
+      },
+      "CO2Rating": {
+        "A": 7.77,
+        "B": 24.15,
+        "C": 40.63,
+        "D": 59.57,
+        "E-G": 92.1
+      }
+    },
+    "top_spearman": {
+      "CO2Rating": 0.978,
+      "Year_of_Construction": -0.778,
+      "UValueWall": 0.77,
+      "MPCDERValue": 0.739,
+      "UValueWindow": 0.735,
+      "UValueFloor": 0.687,
+      "TempAdjustment": 0.646,
+      "TempFactorMultiplier": 0.562
+    }
+  },
+  "split": {
+    "train": 3599,
+    "validation": 900,
+    "test": 501,
+    "dropped_duplicates": 1
+  },
+  "ablation_no_co2_val": {
+    "accuracy": 0.5933333333333334,
+    "macro_f1": 0.5927634226749291,
+    "within_one": 0.9355555555555556,
+    "avg_cost": 0.4811111111111111
+  },
+  "ablation_no_co2_mpcder_val": {
+    "accuracy": 0.5355555555555556,
+    "macro_f1": 0.533319451031582,
+    "within_one": 0.9188888888888889,
+    "avg_cost": 0.5588888888888889
+  },
+  "ablation_physics_flipped_val": {
+    "use_physics": false,
+    "accuracy": 0.8233333333333334,
+    "macro_f1": 0.8226001459744486,
+    "within_one": 0.99,
+    "avg_cost": 0.18888888888888888
+  },
+  "model_comparison": [
+    {
+      "model": "Decision Tree",
+      "best_params": {
+        "max_depth": 8,
+        "min_samples_leaf": 1
+      },
+      "cv_acc_mean": 0.7535500695410292,
+      "cv_acc_std": 0.0193720113726328,
+      "val_accuracy": 0.7544444444444445,
+      "val_macro_f1": 0.7557109375681856,
+      "val_within_one": 0.9666666666666667,
+      "val_avg_cost": 0.29777777777777775,
+      "fit_seconds": 2.432338237762451
+    },
+    {
+      "model": "Naive Bayes (Gaussian)",
+      "best_params": {
+        "var_smoothing": 0.001
+      },
+      "cv_acc_mean": 0.29674934322361307,
+      "cv_acc_std": 0.011274989016971661,
+      "val_accuracy": 0.31333333333333335,
+      "val_macro_f1": 0.2928903808322837,
+      "val_within_one": 0.6722222222222223,
+      "val_avg_cost": 1.2644444444444445,
+      "fit_seconds": 0.35213804244995117
+    },
+    {
+      "model": "k-NN",
+      "best_params": {
+        "n_neighbors": 15
+      },
+      "cv_acc_mean": 0.3870526193787668,
+      "cv_acc_std": 0.00900984817347189,
+      "val_accuracy": 0.36666666666666664,
+      "val_macro_f1": 0.36929872900494115,
+      "val_within_one": 0.7377777777777778,
+      "val_avg_cost": 1.0711111111111111,
+      "fit_seconds": 0.6056208610534668
+    },
+    {
+      "model": "Logistic Regression",
+      "best_params": {
+        "C": 30.0
+      },
+      "cv_acc_mean": 0.5898871889970638,
+      "cv_acc_std": 0.011254847738157688,
+      "val_accuracy": 0.6044444444444445,
+      "val_macro_f1": 0.604064282084789,
+      "val_within_one": 0.9577777777777777,
+      "val_avg_cost": 0.4444444444444444,
+      "fit_seconds": 3.6840786933898926
+    },
+    {
+      "model": "Random Forest",
+      "best_params": {
+        "max_features": 0.3,
+        "min_samples_leaf": 2
+      },
+      "cv_acc_mean": 0.7638286199969093,
+      "cv_acc_std": 0.015112267058814176,
+      "val_accuracy": 0.7688888888888888,
+      "val_macro_f1": 0.7690774792625927,
+      "val_within_one": 0.9788888888888889,
+      "val_avg_cost": 0.26222222222222225,
+      "fit_seconds": 33.54054403305054
+    },
+    {
+      "model": "Gradient Boosting classifier",
+      "best_params": {
+        "max_leaf_nodes": 15
+      },
+      "cv_acc_mean": 0.7649385720908669,
+      "cv_acc_std": 0.011888237534731583,
+      "val_accuracy": 0.7688888888888888,
+      "val_macro_f1": 0.7697408327865036,
+      "val_within_one": 0.98,
+      "val_avg_cost": 0.2611111111111111,
+      "fit_seconds": 183.69599890708923
+    },
+    {
+      "model": "Gradient Boosting regression + thresholds",
+      "best_params": {
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 10,
+        "use_physics": true
+      },
+      "cv_acc_mean": 0.8349559573481689,
+      "cv_acc_std": 0.009487198923605313,
+      "val_accuracy": 0.8222222222222222,
+      "val_macro_f1": 0.8215682633466845,
+      "val_within_one": 0.9877777777777778,
+      "val_avg_cost": 0.19555555555555557,
+      "fit_seconds": 454.1368911266327
+    }
+  ],
+  "selected_model": "Gradient Boosting regression + thresholds",
+  "final_model_timing": {
+    "fit_seconds": 14.841216087341309,
+    "predictions_per_second": 6802.080439715532
+  },
+  "test": {
+    "accuracy": 0.8203592814371258,
+    "macro_f1": 0.825791550841233,
+    "within_one": 0.998003992015968,
+    "avg_cost": 0.18163672654690619,
+    "accuracy_ci95": [
+      0.7844311377245509,
+      0.8522954091816367
+    ]
+  },
+  "test_per_class_f1": {
+    "A1": 0.905,
+    "A2": 0.902,
+    "A3": 0.92,
+    "B1": 0.806,
+    "B2": 0.714,
+    "B3": 0.698,
+    "C1": 0.74,
+    "C2": 0.806,
+    "C3": 0.825,
+    "D1": 0.839,
+    "D2": 0.845,
+    "E1": 0.816,
+    "E2": 0.831,
+    "F": 0.815,
+    "G": 0.925
+  },
+  "feature_importance_top": {
+    "CO2Rating": 75.15,
+    "MainSpaceHeatingFuel": 30.93,
+    "SupplSHFuel": 7.89,
+    "MPCDERValue": 7.81,
+    "FabricHeatLossPerM2": 6.11,
+    "WHMainSystemEff": 2.26,
+    "UValueWindow": 2.19,
+    "UValueWall": 1.59,
+    "Year_of_Construction": 1.59,
+    "HSSupplSystemEff": 1.56
+  },
+  "k_selection": {
+    "k": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "inertia": [
+      35271.87159952182,
+      28205.288718523727,
+      23552.76000931434,
+      21294.41806616955,
+      19697.029672550256,
+      18543.620395305203,
+      17398.24513823643,
+      16350.497814908014,
+      15405.169116270199
+    ],
+    "sil_km": [
+      0.28578866052889745,
+      0.3180353572896661,
+      0.28729399842637665,
+      0.26527379858556266,
+      0.2259711381127028,
+      0.2113359909446211,
+      0.1927443035970338,
+      0.20312246127203312,
+      0.21406508216063533
+    ],
+    "sil_ag": [
+      0.26115993960824796,
+      0.2851124135531557,
+      0.2430301206958518,
+      0.2454803621188095,
+      0.26098076064550657,
+      0.26187013663467873,
+      0.2708028857931799,
+      0.19220755685101693,
+      0.16484385888118747
+    ]
+  },
+  "k_best": 3,
+  "dbscan_check": {
+    "min_samples": 22,
+    "runs": [
+      {
+        "eps_percentile": 80,
+        "eps": 1.6775434474743003,
+        "n_clusters": 4,
+        "noise_share": 0.06266666666666666,
+        "largest_share": 0.8188888888888889
+      },
+      {
+        "eps_percentile": 90,
+        "eps": 1.9511193163806357,
+        "n_clusters": 2,
+        "noise_share": 0.03155555555555556,
+        "largest_share": 0.9524444444444444
+      },
+      {
+        "eps_percentile": 95,
+        "eps": 2.294897674206834,
+        "n_clusters": 1,
+        "noise_share": 0.01711111111111111,
+        "largest_share": 0.9828888888888889
+      }
+    ]
+  },
+  "clustering_metrics": [
+    {
+      "algorithm": "K-Means",
+      "k": 3,
+      "silhouette": 0.3180353572896661,
+      "sse": 28205.288718523723,
+      "dunn": 0.03809669005727729,
+      "ari_15": 0.07471381407259135,
+      "ari_3groups": 0.2871934323929308,
+      "agreement_km_ag": 1.0
+    },
+    {
+      "algorithm": "Agglomerative (Ward)",
+      "k": 3,
+      "silhouette": 0.2851124135531557,
+      "sse": 30379.811120642094,
+      "dunn": 0.05811104527778527,
+      "ari_15": 0.05734541634934876,
+      "ari_3groups": 0.21673373695426107,
+      "agreement_km_ag": 0.7547775402694507
+    }
+  ],
+  "cluster_profiles": {
+    "0": {
+      "size": 450,
+      "mean_band": 1.0355555556,
+      "year": 2018.0,
+      "u_wall": 0.26,
+      "u_window": 1.4,
+      "heat_eff": 327.985,
+      "heat_pump_pct": 0.8333333333,
+      "co2": 5.11,
+      "apartment_pct": 0.1933333333,
+      "top_fuel": "Electricity",
+      "mode_band": "A1",
+      "share_A": 0.8311111111,
+      "share_EFG": 0.0
+    },
+    "1": {
+      "size": 2731,
+      "mean_band": 6.1658733065,
+      "year": 2003.0,
+      "u_wall": 0.33,
+      "u_window": 2.3,
+      "heat_eff": 90.1,
+      "heat_pump_pct": 0.0021969974,
+      "co2": 35.25,
+      "apartment_pct": 0.2694983523,
+      "top_fuel": "Mains Gas",
+      "mode_band": "C1",
+      "share_A": 0.1512266569,
+      "share_EFG": 0.1072867082
+    },
+    "2": {
+      "size": 1319,
+      "mean_band": 11.7551175133,
+      "year": 1955.0,
+      "u_wall": 1.59,
+      "u_window": 3.02,
+      "heat_eff": 79.0,
+      "heat_pump_pct": 0.0007581501,
+      "co2": 84.68,
+      "apartment_pct": 0.0674753601,
+      "top_fuel": "Heating Oil",
+      "mode_band": "G",
+      "share_A": 0.0007581501,
+      "share_EFG": 0.7611827142
+    }
+  },
+  "test_clustering": {
+    "K-Means": {
+      "ari_15": 0.06455718026269815,
+      "ari_3groups": 0.25983898779279857,
+      "silhouette": 0.32889901442426245
+    },
+    "Agglomerative (Ward)": {
+      "ari_15": 0.06757324039440109,
+      "ari_3groups": 0.2749848730190235,
+      "silhouette": 0.3203983925941481
+    },
+    "crosstab": {
+      "0": {
+        "A1": 18,
+        "A2": 12,
+        "A3": 6,
+        "B1": 4,
+        "B2": 1,
+        "B3": 0,
+        "C1": 0,
+        "C2": 0,
+        "C3": 0,
+        "D1": 0,
+        "D2": 0,
+        "E1": 0,
+        "E2": 0,
+        "F": 0,
+        "G": 0
+      },
+      "1": {
+        "A1": 3,
+        "A2": 14,
+        "A3": 20,
+        "B1": 31,
+        "B2": 33,
+        "B3": 32,
+        "C1": 35,
+        "C2": 33,
+        "C3": 27,
+        "D1": 30,
+        "D2": 26,
+        "E1": 16,
+        "E2": 16,
+        "F": 7,
+        "G": 2
+      },
+      "2": {
+        "A1": 0,
+        "A2": 0,
+        "A3": 0,
+        "B1": 0,
+        "B2": 0,
+        "B3": 0,
+        "C1": 0,
+        "C2": 4,
+        "C3": 3,
+        "D1": 3,
+        "D2": 11,
+        "E1": 19,
+        "E2": 31,
+        "F": 34,
+        "G": 30
+      }
+    },
+    "train_cluster_share": {
+      "0": 0.1,
+      "1": 0.6068888888888889,
+      "2": 0.2931111111111111
+    },
+    "test_cluster_share": {
+      "0": 0.08183632734530938,
+      "1": 0.6487025948103793,
+      "2": 0.2694610778443114
+    }
+  },
+  "comparison_test": {
+    "cluster_to_group": {
+      "0": "A",
+      "1": "B-C",
+      "2": "D-G"
+    },
+    "kmeans_3group_acc": 0.7085828343313373,
+    "classifier_3group_acc": 0.9820359281437125,
+    "classifier_15_acc": 0.8203592814371258,
+    "physical_only_3group_acc": 0.908183632734531,
+    "physical_only": {
+      "accuracy": 0.4590818363273453,
+      "macro_f1": 0.46599989742727405,
+      "within_one": 0.8343313373253493,
+      "avg_cost": 0.7485029940119761
+    }
+  },
+  "pca_explained": [
+    0.42492050403757914,
+    0.16905659426338954
+  ],
+  "ward_last_merges": [
+    158.7,
+    114.3,
+    97.2,
+    66.4,
+    62.3,
+    52.3
+  ],
+  "runtime_seconds": 775.5910038948059
+}

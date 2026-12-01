@@ -1,0 +1,38 @@
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# --- LaTeX build files (report/report.pdf is kept on purpose) ---
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.xdv
+
+# --- Old build of the report (renamed to report/report.tex) ---
+report/report3.*
+
+# --- Assignment text (already included in README.md) and video notes ---
+assigment3-text.docx
+video_script.md
+
+# --- Submission copies (same content as the code, report and notebook) ---
+*.zip
+submission/
+CT5228_*_report.pdf
+CT5228_*.ipynb
+
+# --- OS / editor ---
+.DS_Store
+.vscode/
+.idea/
